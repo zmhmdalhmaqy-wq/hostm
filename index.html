@@ -1,0 +1,1158 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>لوحة التحكم - AlliFF Host</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        :root { --primary: #667eea; --secondary: #764ba2; --success: #48bb78; --danger: #f56565; --dark: #1a202c; --light: #f7fafc; --warning: #ed8936; }
+        body { font-family: 'Cairo', sans-serif; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); min-height: 100vh; color: #2d3748; }
+        .navbar { background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px); padding: 1rem 2rem; box-shadow: 0 2px 10px rgba(0,0,0,0.1); display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 1000; }
+        .navbar-brand { font-size: 24px; font-weight: 900; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; cursor: pointer; }
+        .btn { padding: 0.6rem 1.2rem; border: none; border-radius: 10px; font-weight: 600; cursor: pointer; transition: all 0.3s; font-family: 'Cairo'; font-size: 14px; display: inline-flex; align-items: center; gap: 0.5rem; }
+        .btn-primary { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; }
+        .btn-danger { background: #f56565; color: white; }
+        .btn-success { background: #48bb78; color: white; }
+        .btn-warning { background: #ed8936; color: white; }
+        .btn-secondary { background: #718096; color: white; }
+        .container { max-width: 1200px; margin: 2rem auto; padding: 0 1rem; }
+        .card { background: rgba(255,255,255,0.95); border-radius: 15px; padding: 1.5rem; box-shadow: 0 10px 30px rgba(0,0,0,0.1); margin-bottom: 2rem; }
+        .servers-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1.5rem; }
+        .server-card { background: white; border-radius: 12px; padding: 1.5rem; cursor: pointer; transition: 0.3s; border-top: 4px solid var(--primary); }
+        .server-card:hover { transform: translateY(-5px); box-shadow: 0 10px 20px rgba(0,0,0,0.1); }
+        .status-badge { padding: 0.2rem 0.6rem; border-radius: 20px; font-size: 12px; font-weight: bold; }
+        .status-online { background: #c6f6d5; color: #22543d; }
+        .status-offline { background: #fed7d7; color: #742a2a; }
+        #serverView { display: none; }
+        .server-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem; }
+
+        /* ===== تخطيط الأزرار 2+2 ===== */
+        .server-actions {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 0.5rem;
+            width: 100%;
+        }
+        @media (min-width: 600px) {
+            .server-actions {
+                width: auto;
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 0.5rem;
+            }
+        }
+        .server-actions .btn {
+            justify-content: center;
+            width: 100%;
+        }
+        /* ===== نهاية تخطيط الأزرار ===== */
+
+        .console { background: #1a202c; color: #48bb78; padding: 1rem; border-radius: 10px; height: 300px; overflow-y: auto; font-family: monospace; margin-bottom: 1rem; white-space: pre-wrap; font-size: 13px; border: 1px solid #2d3748; }
+        .file-item { display: flex; justify-content: space-between; align-items: center; padding: 0.8rem; border-bottom: 1px solid #edf2f7; }
+        .file-item:hover { background: #f7fafc; }
+        #editorModal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 3000; flex-direction: column; }
+        .editor-header { background: #2d3748; color: white; padding: 1rem; display: flex; justify-content: space-between; align-items: center; }
+        .editor-body { flex: 1; width: 100%; }
+        #editorArea { width: 100%; height: 100%; background: #1a202c; color: #e2e8f0; padding: 1.5rem; font-family: 'Courier New', monospace; font-size: 16px; border: none; outline: none; resize: none; }
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 2000; align-items: center; justify-content: center; }
+        .modal-content { background: white; padding: 2rem; border-radius: 15px; width: 90%; max-width: 400px; }
+        .form-group { margin-bottom: 1rem; }
+        .form-group input { width: 100%; padding: 0.8rem; border: 1px solid #e2e8f0; border-radius: 8px; font-family: 'Cairo'; }
+
+        /* ===== بطاقة معلومات المستخدم ===== */
+        .user-info-card {
+            background: rgba(255, 255, 255, 0.15);
+            backdrop-filter: blur(10px);
+            border-radius: 16px;
+            padding: 1.2rem 1.5rem;
+            margin-bottom: 1.5rem;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 1rem;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.15);
+        }
+
+        .user-info-item {
+            display: flex;
+            align-items: center;
+            gap: 0.8rem;
+            color: white;
+        }
+
+        .user-info-icon {
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            flex-shrink: 0;
+        }
+
+        .icon-time { background: rgba(255, 255, 255, 0.2); }
+        .icon-servers { background: rgba(255, 255, 255, 0.2); }
+
+        .user-info-label {
+            font-size: 12px;
+            opacity: 0.8;
+            margin-bottom: 2px;
+        }
+
+        .user-info-value {
+            font-size: 16px;
+            font-weight: 700;
+        }
+
+        .permanent-badge {
+            background: linear-gradient(135deg, #48bb78, #38a169);
+            color: white;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .countdown-display {
+            font-size: 15px;
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+            letter-spacing: 1px;
+            color: white;
+        }
+
+        .countdown-expired {
+            color: #fc8181;
+            font-size: 14px;
+            font-weight: 700;
+        }
+
+        .servers-info {
+            font-size: 18px;
+            font-weight: 900;
+            color: white;
+        }
+
+        .servers-info span {
+            opacity: 0.7;
+            font-size: 14px;
+        }
+
+        .progress-bar-container {
+            width: 100%;
+            position: relative;
+            margin: 0.3rem 0;
+        }
+
+        .progress-bar-labels {
+            display: flex;
+            justify-content: space-between;
+            font-size: 11px;
+            font-weight: 700;
+            color: #718096;
+            margin-bottom: 4px;
+        }
+
+        .progress-bar-track {
+            width: 100%;
+            height: 18px;
+            background: #e2e8f0;
+            border-radius: 9px;
+            overflow: hidden;
+            border: 1px solid #cbd5e0;
+        }
+
+        .progress-bar-fill {
+            height: 100%;
+            transition: all 0.3s ease;
+            border-radius: 9px;
+        }
+
+        .progress-bar-fill.green { background: linear-gradient(90deg, #48bb78, #38a169); }
+        .progress-bar-fill.yellow { background: linear-gradient(90deg, #ed8936, #dd6b20); }
+        .progress-bar-fill.red { background: linear-gradient(90deg, #f56565, #e53e3e); }
+
+        /* legacy ram-bar kept for compatibility */
+        .ram-bar {
+            width: 100%;
+            height: 24px;
+            background: #e2e8f0;
+            border-radius: 12px;
+            overflow: hidden;
+            margin: 0.5rem 0;
+            border: 1px solid #cbd5e0;
+        }
+
+        .ram-fill {
+            height: 100%;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+            font-size: 12px;
+        }
+
+        .ram-fill.green { background: linear-gradient(90deg, #48bb78, #38a169); }
+        .ram-fill.yellow { background: linear-gradient(90deg, #ed8936, #dd6b20); }
+        .ram-fill.red { background: linear-gradient(90deg, #f56565, #e53e3e); }
+
+        /* restart countdown */
+        .restart-countdown-box {
+            margin-top: 0.8rem;
+            padding: 0.6rem 1rem;
+            background: #edf2f7;
+            border-radius: 8px;
+            font-size: 13px;
+            color: #2d3748;
+            font-weight: 600;
+            border: 1px solid #e2e8f0;
+            display: none;
+        }
+
+        .restart-countdown-box.active {
+            display: block;
+        }
+
+        .restart-countdown-timer {
+            font-size: 18px;
+            font-weight: 900;
+            color: #667eea;
+            font-variant-numeric: tabular-nums;
+            letter-spacing: 1px;
+        }
+
+        .restart-settings {
+            background: #f7fafc;
+            border-radius: 10px;
+            padding: 1rem;
+            margin-top: 1rem;
+            border: 1px solid #e2e8f0;
+        }
+
+        .restart-settings h4 {
+            margin-bottom: 0.8rem;
+            color: #2d3748;
+        }
+
+        /* ===== عداد إعادة التشغيل في بطاقة السيرفر ===== */
+        .server-card-restart-info {
+            display: none;
+            margin-top: 0.6rem;
+            padding: 0.4rem 0.8rem;
+            background: linear-gradient(135deg, rgba(102,126,234,0.1), rgba(118,75,162,0.1));
+            border-radius: 8px;
+            border: 1px solid rgba(102,126,234,0.25);
+            font-size: 12px;
+            color: #4a5568;
+            font-weight: 600;
+        }
+
+        .server-card-restart-info.active {
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+        }
+
+        .server-card-restart-timer {
+            color: #667eea;
+            font-weight: 900;
+            font-variant-numeric: tabular-nums;
+            letter-spacing: 0.5px;
+        }
+        /* ===== نهاية عداد إعادة التشغيل في البطاقة ===== */
+
+        /* ===== إصلاح شريط المعالج ===== */
+        .progress-bar-value {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 11px;
+            font-weight: 800;
+            color: #2d3748;
+            z-index: 2;
+            pointer-events: none;
+            text-shadow: 0 0 3px rgba(255,255,255,0.8);
+        }
+
+        .progress-bar-track {
+            position: relative;
+        }
+        /* ===== نهاية إصلاح شريط المعالج ===== */
+
+        .restart-options {
+            display: flex;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+        }
+
+        .restart-btn {
+            padding: 0.4rem 0.8rem;
+            border: 2px solid #cbd5e0;
+            border-radius: 8px;
+            background: white;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 600;
+            transition: all 0.3s;
+        }
+
+        .restart-btn:hover {
+            border-color: #667eea;
+            color: #667eea;
+        }
+
+        .restart-btn.active {
+            background: #667eea;
+            color: white;
+            border-color: #667eea;
+        }
+
+        @media (max-width: 600px) {
+            .user-info-card {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+        }
+        /* ===== نهاية بطاقة معلومات المستخدم ===== */
+    </style>
+</head>
+<body>
+    <nav class="navbar">
+        <div class="navbar-brand" onclick="goHome()"><i class="fas fa-server"></i> AlliFF Host</div>
+        <div>
+            <span id="userDisplay" style="margin-left:1rem; font-weight:bold"></span>
+            <button class="btn btn-danger" onclick="logout()"><i class="fas fa-sign-out-alt"></i> خروج</button>
+        </div>
+    </nav>
+
+    <div class="container" id="homeView">
+
+        <!-- بطاقة معلومات المستخدم: الوقت المتبقي + عدد السيرفرات -->
+        <div class="user-info-card" id="userInfoCard">
+            <!-- الوقت المتبقي -->
+            <div class="user-info-item">
+                <div class="user-info-icon icon-time">
+                    <i class="fas fa-clock"></i>
+                </div>
+                <div>
+                    <div class="user-info-label">الوقت المتبقي</div>
+                    <div id="timeRemainingDisplay">
+                        <span class="permanent-badge"><i class="fas fa-infinity"></i> صلاحية دائمة</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- عدد السيرفرات -->
+            <div class="user-info-item">
+                <div class="user-info-icon icon-servers">
+                    <i class="fas fa-microchip"></i>
+                </div>
+                <div>
+                    <div class="user-info-label">السيرفرات</div>
+                    <div class="servers-info">
+                        <span id="currentServersCount">0</span>
+                        <span> / </span>
+                        <span id="maxServersCount">∞</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="server-header">
+            <h2 style="color:white">السيرفرات الخاصة بك</h2>
+            <button class="btn btn-primary" onclick="showModal('newServerModal')"><i class="fas fa-plus"></i> سيرفر جديد</button>
+        </div>
+        <div id="serversList" class="servers-grid"></div>
+    </div>
+
+    <div class="container" id="serverView">
+        <div class="server-header">
+            <button class="btn btn-secondary" onclick="goHome()"><i class="fas fa-arrow-right"></i> رجوع</button>
+            <h2 id="currentServerName" style="color:white"></h2>
+            <!-- أزرار التحكم 2+2 -->
+            <div class="server-actions">
+                <button class="btn btn-success" onclick="serverAction('start')"><i class="fas fa-play"></i> تشغيل</button>
+                <button class="btn btn-warning" onclick="serverAction('restart')"><i class="fas fa-sync"></i> إعادة تشغيل</button>
+                <button class="btn btn-danger" onclick="serverAction('stop')"><i class="fas fa-stop"></i> إيقاف</button>
+                <button class="btn btn-danger" style="background:#822727" onclick="deleteServer()"><i class="fas fa-trash"></i> حذف السيرفر</button>
+            </div>
+        </div>
+
+        <div class="card">
+            <div style="display:flex; gap:1rem; margin-bottom:1rem; flex-wrap:wrap">
+                <div class="card" style="flex:1; min-width:150px; margin:0; padding:1rem; text-align:center">
+                    <div style="font-size:12px; color:#718096">الحالة</div>
+                    <div id="statusTxt" class="status-badge status-offline">Offline</div>
+                </div>
+            </div>
+            <!-- شريط الرام -->
+            <div style="margin-top: 1rem;">
+                <div style="font-size:12px; color:#718096; margin-bottom:0.3rem; font-weight:700;">الرام</div>
+                <div class="progress-bar-container">
+                    <div class="progress-bar-labels">
+                        <span>GB</span>
+                        <span>1G</span>
+                    </div>
+                    <div class="progress-bar-track">
+                        <div id="ramFill" class="progress-bar-fill green" style="width: 0%;"></div>
+                    </div>
+                </div>
+            </div>
+            <!-- شريط المعالج -->
+            <div style="margin-top: 1rem;">
+                <div style="font-size:12px; color:#718096; margin-bottom:0.3rem; font-weight:700;">المعالج <span id="cpuPercentLabel" style="color:#667eea; margin-right:6px;">0%</span></div>
+                <div class="progress-bar-container">
+                    <div class="progress-bar-labels">
+                        <span>0%</span>
+                        <span>100%</span>
+                    </div>
+                    <div class="progress-bar-track">
+                        <div id="cpuFill" class="progress-bar-fill green" style="width: 0%;"></div>
+                        <span class="progress-bar-value" id="cpuBarLabel">0%</span>
+                    </div>
+                </div>
+            </div>
+            <!-- hidden elements for JS compatibility -->
+            <span id="cpuTxt" style="display:none">0%</span>
+            <span id="memTxt" style="display:none">0 MB</span>
+            <div class="console" id="consoleLog">جاري تحميل السجلات...</div>
+        </div>
+
+        <div class="card">
+            <div class="restart-settings">
+                <h4><i class="fas fa-redo"></i> جدول إعادة التشغيل التلقائي</h4>
+                <div class="restart-options">
+                    <button class="restart-btn" id="rbtn-none" onclick="selectRestartOption('none')"><i class="fas fa-ban"></i> بدون</button>
+                    <button class="restart-btn" id="rbtn-1h" onclick="selectRestartOption('1h')"><i class="fas fa-hourglass-start"></i> ساعة واحدة</button>
+                    <button class="restart-btn" id="rbtn-6h" onclick="selectRestartOption('6h')"><i class="fas fa-hourglass-half"></i> 6 ساعات</button>
+                    <button class="restart-btn" id="rbtn-12h" onclick="selectRestartOption('12h')"><i class="fas fa-hourglass-end"></i> 12 ساعة</button>
+                    <button class="restart-btn" id="rbtn-24h" onclick="selectRestartOption('24h')"><i class="fas fa-calendar-day"></i> 24 ساعة</button>
+                </div>
+                <div style="margin-top: 0.8rem;">
+                    <button class="btn btn-primary" id="saveRestartBtn" onclick="saveRestartSchedule()" style="display:none">
+                        <i class="fas fa-save"></i> حفظ
+                    </button>
+                </div>
+                <div id="restartStatus" style="margin-top: 0.8rem; font-size:12px; color:#718096;">جاري التحميل...</div>
+                <div class="restart-countdown-box" id="restartCountdownBox">
+                    <div>✅ سيتم إعادة التشغيل تلقائياً كل <span id="restartIntervalLabel">6 ساعات</span></div>
+                    <div style="margin-top:0.4rem">الوقت المتبقي حتى إعادة التشغيل: <span class="restart-countdown-timer" id="restartCountdownTimer">--:--:--</span></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem; flex-wrap:wrap; gap:1rem">
+                <h3>مدير الملفات (ZIP / Python)</h3>
+                <div>
+                    <button class="btn btn-primary" onclick="document.getElementById('fileInput').click()"><i class="fas fa-upload"></i> رفع ملف (ZIP/PY)</button>
+                    <input type="file" id="fileInput" style="display:none" onchange="uploadFile(this)">
+                </div>
+            </div>
+            <div id="filesList"></div>
+        </div>
+    </div>
+
+    <!-- Editor Modal -->
+    <div id="editorModal">
+        <div class="editor-header">
+            <h3 id="editorFileName">اسم الملف</h3>
+            <div>
+                <button class="btn btn-success" onclick="saveFile()"><i class="fas fa-save"></i> حفظ</button>
+                <button class="btn btn-danger" onclick="closeEditor()"><i class="fas fa-times"></i> إلغاء</button>
+            </div>
+        </div>
+        <div class="editor-body">
+            <textarea id="editorArea" spellcheck="false"></textarea>
+        </div>
+    </div>
+
+    <div class="modal" id="newServerModal">
+        <div class="modal-content">
+            <h3>إنشاء سيرفر جديد</h3>
+            <div class="form-group"><input type="text" id="newServerName" placeholder="اسم السيرفر"></div>
+            <button class="btn btn-primary" style="width:100%" onclick="createNewServer()"><i class="fas fa-check"></i> إنشاء</button>
+            <button class="btn" style="width:100%; margin-top:0.5rem" onclick="hideModal('newServerModal')">إلغاء</button>
+        </div>
+    </div>
+
+    <script>
+        let currentFolder = null;
+        let currentEditingFile = null;
+        let pollInterval = null;
+        let countdownInterval = null;
+        let userExpiryDate = null;
+        let userIsPermanent = true;
+        let peakRamUsage = 0; // لتخزين أعلى استهلاك للرام
+
+        async function checkAuth() {
+            try {
+                const r = await fetch('/api/current_user');
+                if (r.status === 401) {
+                    if (!window.location.pathname.includes('login') && window.location.pathname !== '/login') {
+                        window.location.href = '/login';
+                    }
+                    return;
+                }
+                const data = await r.json();
+                if (!data.success) {
+                    if (!window.location.pathname.includes('login') && window.location.pathname !== '/login') {
+                        window.location.href = '/login';
+                    }
+                    return;
+                }
+                document.getElementById('userDisplay').textContent = data.username;
+                
+                // تحميل بيانات الخطة والسيرفرات
+                await loadUserPlanInfo(data.username);
+                loadServers();
+            } catch (e) {
+                console.error("Auth check failed", e);
+            }
+        }
+
+        async function loadUserPlanInfo(username) {
+            try {
+                const r = await fetch('/api/user/plan');
+                if (r.ok) {
+                    const data = await r.json();
+                    if (data.success) {
+                        updatePlanDisplay(data);
+                    }
+                } else {
+                    // إذا لم يكن الـ endpoint موجوداً، نستخدم القيم الافتراضية
+                    showDefaultPlanDisplay();
+                }
+            } catch (e) {
+                showDefaultPlanDisplay();
+            }
+        }
+
+        function showDefaultPlanDisplay() {
+            // عرض دائم بشكل افتراضي
+            document.getElementById('timeRemainingDisplay').innerHTML =
+                `<span class="permanent-badge"><i class="fas fa-infinity"></i> صلاحية دائمة</span>`;
+        }
+
+        function updatePlanDisplay(data) {
+            const isPermanent = data.is_permanent || !data.expiry_date;
+            userIsPermanent = isPermanent;
+            userExpiryDate = data.expiry_date ? new Date(data.expiry_date) : null;
+
+            // عدد السيرفرات
+            document.getElementById('currentServersCount').textContent = data.servers_count || 0;
+            document.getElementById('maxServersCount').textContent = data.max_servers || '∞';
+
+            if (isPermanent) {
+                document.getElementById('timeRemainingDisplay').innerHTML =
+                    `<span class="permanent-badge"><i class="fas fa-infinity"></i> صلاحية دائمة</span>`;
+                // إيقاف أي عداد سابق
+                if (countdownInterval) clearInterval(countdownInterval);
+            } else {
+                startCountdown(userExpiryDate);
+            }
+        }
+
+        function startCountdown(expiryDate) {
+            if (countdownInterval) clearInterval(countdownInterval);
+
+            function updateCountdown() {
+                const now = new Date();
+                const diff = expiryDate - now;
+
+                if (diff <= 0) {
+                    document.getElementById('timeRemainingDisplay').innerHTML =
+                        `<span class="countdown-expired"><i class="fas fa-exclamation-triangle"></i> انتهت الصلاحية</span>`;
+                    clearInterval(countdownInterval);
+                    return;
+                }
+
+                const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+                const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+                const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+                const seconds = Math.floor((diff % (1000 * 60)) / 1000);
+
+                const pad = (n) => String(n).padStart(2, '0');
+
+                document.getElementById('timeRemainingDisplay').innerHTML =
+                    `<span class="countdown-display">
+                        <i class="fas fa-hourglass-half" style="margin-left:5px; color:rgba(255,255,255,0.8)"></i>
+                        ${days}ي ${pad(hours)}:${pad(minutes)}:${pad(seconds)}
+                    </span>`;
+            }
+
+            updateCountdown();
+            countdownInterval = setInterval(updateCountdown, 1000);
+        }
+
+                async function loadServers() {
+            try {
+                const r = await fetch('/api/servers');
+                if (r.status === 401) { window.location.href = '/login'; return; }
+                const servers = await r.json();
+
+                // تحديث عدد السيرفرات الحالية
+                const countEl = document.getElementById('currentServersCount');
+                if (countEl) countEl.textContent = servers.length;
+
+                const list = document.getElementById('serversList');
+                if (!list) return;
+
+                if (servers.length === 0) {
+                    list.innerHTML = '<div style="color:white; grid-column: 1/-1; text-align:center; padding:2rem;">لا يوجد سيرفرات حالياً. اضغط على "سيرفر جديد" للبدء.</div>';
+                    return;
+                }
+
+                list.innerHTML = servers.map(s => {
+                    let restartHtml = '';
+                    const pad = n => String(n).padStart(2, '0');
+                    
+                    if (s.next_restart && s.next_restart !== 'none') {
+                        const nextRestartTime = new Date(s.next_restart);
+                        const now = new Date();
+                        const diff = nextRestartTime - now;
+                        if (diff > 0) {
+                            const h = Math.floor(diff / 3600000);
+                            const m = Math.floor((diff % 3600000) / 60000);
+                            const sec = Math.floor((diff % 60000) / 1000);
+                            const timerStr = `${pad(h)}:${pad(m)}:${pad(sec)}`;
+                            restartHtml = `<div class="server-card-restart-info active" id="restart-info-${s.folder}">
+                                <i class="fas fa-sync-alt" style="color:#667eea"></i>
+                                <span>إعادة تشغيل خلال:</span>
+                                <span class="server-card-restart-timer" id="restart-timer-${s.folder}">${timerStr}</span>
+                            </div>`;
+                        }
+                    } else if (s.schedule_interval && s.schedule_interval !== 'none' && s.restart_remaining_ms) {
+                        const diff = s.restart_remaining_ms;
+                        if (diff > 0) {
+                            const h = Math.floor(diff / 3600000);
+                            const m = Math.floor((diff % 3600000) / 60000);
+                            const sec = Math.floor((diff % 60000) / 1000);
+                            const timerStr = `${pad(h)}:${pad(m)}:${pad(sec)}`;
+                            restartHtml = `<div class="server-card-restart-info active" id="restart-info-${s.folder}">
+                                <i class="fas fa-sync-alt" style="color:#667eea"></i>
+                                <span>إعادة تشغيل خلال:</span>
+                                <span class="server-card-restart-timer" id="restart-timer-${s.folder}">${timerStr}</span>
+                            </div>`;
+                        }
+                    }
+
+                    return `
+                    <div class="server-card" onclick="openServer('${s.folder}', '${s.display_name}')">
+                        <div style="display:flex; justify-content:space-between; align-items:start">
+                            <div style="font-weight:bold; font-size:18px; margin-bottom:0.5rem">${s.display_name}</div>
+                            <span class="status-badge ${s.status === 'Running' || s.status === 'Online' ? 'status-online' : 'status-offline'}">${s.status}</span>
+                        </div>
+                        <div style="font-size:12px; color:#718096">المجلد: ${s.folder}</div>
+                        ${restartHtml}
+                        <div style="margin-top:1rem; color:#667eea; font-weight:bold">إدارة السيرفر <i class="fas fa-chevron-left"></i></div>
+                    </div>
+                    `;
+                }).join('');
+                
+                startServerCardCountdowns(servers);
+            } catch (e) {
+                console.error("Error loading servers:", e);
+            }
+        }
+
+        function openServer(folder, name) {
+            currentFolder = folder;
+            currentFilePath = ''; // إعادة تعيين المسار عند فتح سيرفر جديد
+            peakRamUsage = 0; // إعادة تعيين أعلى استهلاك عند فتح سيرفر جديد
+            document.getElementById('currentServerName').textContent = name;
+            document.getElementById('homeView').style.display = 'none';
+            document.getElementById('serverView').style.display = 'block';
+            loadFiles();
+            startPolling();
+        }
+
+        function goHome() {
+            currentFolder = null;
+            if (pollInterval) clearInterval(pollInterval);
+            document.getElementById('homeView').style.display = 'block';
+            document.getElementById('serverView').style.display = 'none';
+            loadServers();
+        }
+
+                let currentFilePath = '';
+        
+        async function loadFiles() {
+            if (!currentFolder) return;
+            
+            let files = [];
+            if (currentFilePath === '') {
+                const r = await fetch(`/api/servers/${currentFolder}/files`);
+                files = await r.json();
+            } else {
+                const r = await fetch(`/api/servers/${currentFolder}/files/browse`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({path: currentFilePath})
+                });
+                const d = await r.json();
+                if (d.success) {
+                    files = d.files;
+                } else {
+                    alert('خطأ: ' + (d.error || 'فشل تحميل المجلد'));
+                    return;
+                }
+            }
+            
+            let html = '';
+            if (currentFilePath !== '') {
+                html += `<div class="file-item" style="background:#f0f0f0; border:1px solid #ddd">
+                    <div style="cursor:pointer; color:#667eea" onclick="goBackFolder()">
+                        <i class="fas fa-arrow-up" style="margin-left:0.5rem"></i>
+                        .. (رجوع)
+                    </div>
+                </div>`;
+            }
+            
+            html += files.map(f => {
+                const fullPath = currentFilePath ? `${currentFilePath}/${f.name}` : f.name;
+                return `
+                    <div class="file-item">
+                        <div style="${f.is_dir ? 'cursor:pointer; color:#667eea' : ''}" ${f.is_dir ? `onclick="enterFolder('${fullPath}')"` : ''}>
+                            <i class="fas ${f.is_dir ? 'fa-folder' : 'fa-file-code'}" style="color:#667eea; margin-left:0.5rem"></i>
+                            ${f.name}
+                        </div>
+                        <div style="display:flex; gap:0.5rem">
+                            ${!f.is_dir ? `<button class="btn btn-primary" style="padding:0.3rem 0.6rem; font-size:12px" onclick="editFile('${fullPath}')"><i class="fas fa-edit"></i> تعديل</button>` : ''}
+                            <button class="btn btn-danger" style="padding:0.3rem 0.6rem; font-size:12px" onclick="deleteFile('${f.name}')"><i class="fas fa-trash"></i></button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            
+            document.getElementById('filesList').innerHTML = html;
+        }
+        
+        function enterFolder(path) {
+            currentFilePath = path;
+            loadFiles();
+        }
+        
+        function goBackFolder() {
+            const parts = currentFilePath.split('/');
+            parts.pop();
+            currentFilePath = parts.join('/');
+            loadFiles();
+        }
+
+        async function uploadFile(input) {
+            const formData = new FormData();
+            formData.append('file', input.files[0]);
+            const r = await fetch(`/api/servers/${currentFolder}/upload`, { method: 'POST', body: formData });
+            const d = await r.json();
+            if (d.success) loadFiles();
+            else alert(d.message || 'فشل الرفع');
+        }
+
+        async function editFile(filepath) {
+            currentEditingFile = filepath;
+            let r;
+            
+            // تحديد ما إذا كان الملف في مجلد فرعي
+            if (currentFilePath === '' || !filepath.includes('/')) {
+                // ملف في الجذر
+                r = await fetch(`/api/servers/${currentFolder}/files/read`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({filename: filepath})
+                });
+            } else {
+                // ملف في مجلد فرعي
+                r = await fetch(`/api/servers/${currentFolder}/files/read-nested`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({filepath: filepath})
+                });
+            }
+            
+            const d = await r.json();
+            if (d.success) {
+                document.getElementById('editorArea').value = d.content;
+                document.getElementById('editorFileName').textContent = filepath.split('/').pop();
+                document.getElementById('editorModal').style.display = 'flex';
+            } else {
+                alert('خطأ: ' + (d.error || 'فشل قراءة الملف'));
+            }
+        }
+
+        async function saveFile() {
+            const content = document.getElementById('editorArea').value;
+            let r;
+            
+            // تحديد ما إذا كان الملف في مجلد فرعي
+            if (!currentEditingFile.includes('/')) {
+                // ملف في الجذر
+                r = await fetch(`/api/servers/${currentFolder}/files/edit`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({filename: currentEditingFile, content})
+                });
+            } else {
+                // ملف في مجلد فرعي
+                r = await fetch(`/api/servers/${currentFolder}/files/write-nested`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({filepath: currentEditingFile, content})
+                });
+            }
+            
+            const d = await r.json();
+            if (d.success) {
+                alert('تم الحفظ بنجاح');
+                closeEditor();
+            } else {
+                alert('خطأ: ' + (d.error || 'فشل الحفظ'));
+            }
+        }
+
+        function closeEditor() {
+            document.getElementById('editorModal').style.display = 'none';
+            currentEditingFile = null;
+        }
+
+        async function deleteFile(name) {
+            if (!confirm(`هل أنت متأكد من حذف ${name}؟`)) return;
+            await fetch(`/api/servers/${currentFolder}/files/delete`, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({filename: name})
+            });
+            loadFiles();
+        }
+
+        async function serverAction(action) {
+            try {
+                console.log('Executing action:', action, 'for folder:', currentFolder);
+                
+                if (!currentFolder) {
+                    alert('❌ خطأ: لم يتم تحديد السيرفر');
+                    return;
+                }
+                
+                const url = `/api/servers/${currentFolder}/action`;
+                console.log('Request URL:', url);
+                
+                const r = await fetch(url, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({action: action})
+                });
+                
+                console.log('Response status:', r.status);
+                
+                if (!r.ok) {
+                    const errorText = await r.text();
+                    console.error('HTTP Error:', r.status, errorText);
+                    alert(`❌ خطأ في الاتصال: ${r.status} ${r.statusText}\n${errorText}`);
+                    return;
+                }
+                
+                const d = await r.json();
+                console.log('Response data:', d);
+                
+                if (!d.success) {
+                    alert('❌ ' + (d.message || 'فشل تنفيذ الأمر'));
+                } else {
+                    const msgs = { 
+                        start: '✅ تم تشغيل السيرفر', 
+                        stop: '🛑 تم إيقاف السيرفر', 
+                        restart: '🔄 تمت إعادة تشغيل السيرفر' 
+                    };
+                    if (msgs[action]) alert(msgs[action]);
+                }
+            } catch (e) {
+                console.error('Error in serverAction:', e);
+                alert('❌ خطأ: ' + e.message);
+            }
+        }
+
+        async function deleteServer() {
+            if (!confirm('هل أنت متأكد من حذف السيرفر نهائياً؟ لا يمكن التراجع عن هذا الإجراء.')) return;
+            try {
+                console.log('Deleting server:', currentFolder);
+                const r = await fetch(`/api/servers/${currentFolder}/delete`, { method: 'POST' });
+                console.log('Delete response status:', r.status);
+                
+                if (!r.ok) {
+                    const errorText = await r.text();
+                    console.error('Delete error:', r.status, errorText);
+                    alert('خطأ: ' + r.status + ' ' + r.statusText);
+                    return;
+                }
+                
+                const d = await r.json();
+                console.log('Delete response:', d);
+                
+                if (d.success) {
+                    alert('تم حذف السيرفر بنجاح');
+                    goHome();
+                } else {
+                    alert('خطأ: ' + (d.message || 'فشل حذف السيرفر'));
+                }
+            } catch (e) {
+                console.error('Error deleting server:', e);
+                alert('خطأ: ' + e.message);
+            }
+        }
+
+        function startPolling() {
+            if (pollInterval) clearInterval(pollInterval);
+            pollInterval = setInterval(async () => {
+                if (!currentFolder) return;
+                try {
+                    const r = await fetch(`/api/servers/${currentFolder}/status`);
+                    const d = await r.json();
+                    const statusTxt = document.getElementById('statusTxt');
+                    const isRunning = d.running !== undefined ? d.running : (d.status === 'Running');
+                    statusTxt.textContent = isRunning ? 'Online' : 'Offline';
+                    statusTxt.className = 'status-badge ' + (isRunning ? 'status-online' : 'status-offline');
+                    document.getElementById('cpuTxt').textContent = (d.cpu || 0).toFixed(1) + '%';
+                    document.getElementById('memTxt').textContent = (d.memory || d.mem || 0).toFixed(1) + ' MB';
+                    const consoleLog = document.getElementById('consoleLog');
+                    consoleLog.textContent = d.logs || 'لا توجد سجلات حالياً...';
+                    consoleLog.scrollTop = consoleLog.scrollHeight;
+                    
+                    const ramLimit = d.ram_limit || '1GB';
+                    let ramLimitMB = 1024;
+                    if (ramLimit.endsWith('GB')) {
+                        ramLimitMB = parseFloat(ramLimit.slice(0, -2)) * 1024;
+                    } else if (ramLimit.endsWith('MB')) {
+                        ramLimitMB = parseFloat(ramLimit.slice(0, -2));
+                    }
+                    
+                    // RAM progress bar (تراكمي وديناميكي)
+                    const currentMem = d.memory || 0;
+                    if (currentMem > peakRamUsage) {
+                        peakRamUsage = currentMem;
+                    }
+                    
+                    // إذا كان السيرفر مطفأ، نصفر الـ peak
+                    if (!isRunning) peakRamUsage = 0;
+
+                    const ramPercent = Math.min((peakRamUsage / ramLimitMB) * 100, 100);
+                    const ramFill = document.getElementById('ramFill');
+                    ramFill.style.width = ramPercent + '%';
+                    ramFill.className = 'progress-bar-fill';
+                    
+                    // تحديث التسميات ديناميكياً (MB/GB)
+                    const labels = document.querySelector('#ramFill').parentElement.previousElementSibling.querySelectorAll('span');
+                    const formatMem = (m) => m >= 1024 ? (m/1024).toFixed(1) + 'G' : Math.round(m) + 'M';
+                    
+                    labels[0].textContent = formatMem(peakRamUsage);
+                    labels[1].textContent = ramLimit;
+
+                    if (ramPercent < 50) {
+                        ramFill.classList.add('green');
+                    } else if (ramPercent < 80) {
+                        ramFill.classList.add('yellow');
+                    } else {
+                        ramFill.classList.add('red');
+                    }
+
+                    // CPU progress bar
+                    const cpuPercent = Math.min((d.cpu || 0), 100);
+                    const cpuFill = document.getElementById('cpuFill');
+                    cpuFill.style.width = cpuPercent + '%';
+                    cpuFill.className = 'progress-bar-fill';
+                    if (cpuPercent < 50) {
+                        cpuFill.classList.add('green');
+                    } else if (cpuPercent < 80) {
+                        cpuFill.classList.add('yellow');
+                    } else {
+                        cpuFill.classList.add('red');
+                    }
+                    // تحديث نسبة المعالج كنص
+                    const cpuLabel = cpuPercent.toFixed(1) + '%';
+                    const cpuBarLabel = document.getElementById('cpuBarLabel');
+                    if (cpuBarLabel) cpuBarLabel.textContent = cpuLabel;
+                    const cpuPercentLabel = document.getElementById('cpuPercentLabel');
+                    if (cpuPercentLabel) cpuPercentLabel.textContent = cpuLabel;
+                } catch (e) { console.error("Polling error", e); }
+            }, 2000);
+        }
+
+        // عدادات بطاقات السيرفرات
+        let serverCardTimers = {};
+
+        function startServerCardCountdowns(servers) {
+            // إيقاف العدادات السابقة
+            Object.values(serverCardTimers).forEach(t => clearInterval(t));
+            serverCardTimers = {};
+
+            servers.forEach(s => {
+                let endTime = null;
+                if (s.next_restart && s.next_restart !== 'none') {
+                    endTime = new Date(s.next_restart).getTime();
+                } else if (s.schedule_interval && s.schedule_interval !== 'none' && s.restart_remaining_ms) {
+                    endTime = Date.now() + s.restart_remaining_ms;
+                }
+
+                if (!endTime) return;
+
+                const timerEl = document.getElementById(`restart-timer-${s.folder}`);
+                if (!timerEl) return;
+
+                serverCardTimers[s.folder] = setInterval(() => {
+                    const diff = endTime - Date.now();
+                    const el = document.getElementById(`restart-timer-${s.folder}`);
+                    if (!el) {
+                        clearInterval(serverCardTimers[s.folder]);
+                        return;
+                    }
+                    if (diff <= 0) {
+                        el.textContent = '00:00:00';
+                        return;
+                    }
+                    const h = Math.floor(diff / 3600000);
+                    const m = Math.floor((diff % 3600000) / 60000);
+                    const sec = Math.floor((diff % 60000) / 1000);
+                    const pad = n => String(n).padStart(2, '0');
+                    el.textContent = `${pad(h)}:${pad(m)}:${pad(sec)}`;
+                }, 1000);
+            });
+        }
+
+        let selectedRestartInterval = null;
+        let restartCountdownInterval = null;
+        let restartNextTime = null;
+
+        function selectRestartOption(interval) {
+            selectedRestartInterval = interval;
+            document.querySelectorAll('.restart-btn').forEach(btn => btn.classList.remove('active'));
+            const btn = document.getElementById('rbtn-' + interval);
+            if (btn) btn.classList.add('active');
+            document.getElementById('saveRestartBtn').style.display = 'inline-flex';
+        }
+
+        async function saveRestartSchedule() {
+            if (!selectedRestartInterval) return;
+            const interval = selectedRestartInterval;
+            const r = await fetch(`/api/servers/${currentFolder}/set_restart_schedule`, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({schedule_interval: interval})
+            });
+            const d = await r.json();
+            if (d.success) {
+                const labels = {
+                    'none': 'بدون إعادة تشغيل',
+                    '1h': 'ساعة واحدة',
+                    '6h': '6 ساعات',
+                    '12h': '12 ساعة',
+                    '24h': '24 ساعة'
+                };
+                const intervalMs = {
+                    'none': 0,
+                    '1h': 3600000,
+                    '6h': 21600000,
+                    '12h': 43200000,
+                    '24h': 86400000
+                };
+                const label = labels[interval] || interval;
+                if (interval === 'none') {
+                    alert('✅ تم حفظ الإعداد: سيتم إيقاف إعادة التشغيل التلقائي');
+                    stopRestartCountdown();
+                } else {
+                    alert(`✅ تم حفظ الإعداد: سوف يتم عمل إعادة تشغيل بعد ${label}`);
+                    document.getElementById('restartIntervalLabel').textContent = label;
+                    startRestartCountdown(intervalMs[interval]);
+                }
+                document.getElementById('saveRestartBtn').style.display = 'none';
+                selectedRestartInterval = null;
+                loadRestartStatus();
+            } else {
+                alert(d.message || 'فشل التحديث');
+            }
+        }
+
+        function startRestartCountdown(durationMs) {
+            stopRestartCountdown();
+            restartNextTime = Date.now() + durationMs;
+            const box = document.getElementById('restartCountdownBox');
+            box.classList.add('active');
+
+            function tick() {
+                const remaining = restartNextTime - Date.now();
+                if (remaining <= 0) {
+                    document.getElementById('restartCountdownTimer').textContent = '00:00:00';
+                    // reset countdown for next cycle
+                    restartNextTime = Date.now() + durationMs;
+                    return;
+                }
+                const h = Math.floor(remaining / 3600000);
+                const m = Math.floor((remaining % 3600000) / 60000);
+                const s = Math.floor((remaining % 60000) / 1000);
+                const pad = n => String(n).padStart(2, '0');
+                document.getElementById('restartCountdownTimer').textContent = `${pad(h)}:${pad(m)}:${pad(s)}`;
+            }
+
+            tick();
+            restartCountdownInterval = setInterval(tick, 1000);
+        }
+
+        function stopRestartCountdown() {
+            if (restartCountdownInterval) {
+                clearInterval(restartCountdownInterval);
+                restartCountdownInterval = null;
+            }
+            restartNextTime = null;
+            const box = document.getElementById('restartCountdownBox');
+            if (box) box.classList.remove('active');
+        }
+
+        // legacy function kept for compatibility
+        async function setRestartSchedule(interval) {
+            selectRestartOption(interval);
+            await saveRestartSchedule();
+        }
+
+        function loadRestartStatus() {
+            document.getElementById('restartStatus').textContent = 'تم تحديث الإعدادات';
+        }
+
+                async function createNewServer() {
+            const name = document.getElementById('newServerName').value;
+            if (!name) return;
+            try {
+                const r = await fetch('/api/servers', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({folder_name: name})
+                });
+                const d = await r.json();
+                if (d.success) {
+                    hideModal('newServerModal');
+                    document.getElementById('newServerName').value = '';
+                    loadServers();
+                } else alert(d.message || 'فشل إنشاء السيرفر');
+            } catch (e) {
+                console.error("Error creating server:", e);
+                alert("حدث خطأ أثناء إنشاء السيرفر");
+            }
+        }
+
+        function showModal(id) { document.getElementById(id).style.display = 'flex'; }
+        function hideModal(id) { document.getElementById(id).style.display = 'none'; }
+        async function logout() { await fetch('/api/logout', {method: 'POST'}); window.location.href = '/login'; }
+
+        checkAuth();
+    </script>
+</body>
+</html>
